@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Portfolio Tracker</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --card: #20243a;
+    --border: #2e3350;
+    --accent: #6366f1;
+    --accent2: #818cf8;
+    --green: #22c55e;
+    --red: #ef4444;
+    --yellow: #f59e0b;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Inter', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* Layout */
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 16px 24px; display: flex; align-items: center; justify-content: space-between; }
+  header h1 { font-size: 1.4rem; font-weight: 700; color: var(--accent2); letter-spacing: -0.5px; }
+  header h1 span { color: var(--text); }
+  .refresh-btn { background: var(--card); border: 1px solid var(--border); color: var(--muted); padding: 8px 16px; border-radius: 8px; cursor: pointer; font-size: 0.85rem; transition: all 0.2s; }
+  .refresh-btn:hover { border-color: var(--accent); color: var(--accent2); }
+
+  main { max-width: 1200px; margin: 0 auto; padding: 24px; }
+
+  /* Summary cards */
+  .summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 28px; }
+  .summary-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+  .summary-card .label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
+  .summary-card .value { font-size: 1.6rem; font-weight: 700; }
+  .summary-card .sub { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
+  .positive { color: var(--green); }
+  .negative { color: var(--red); }
+  .neutral { color: var(--text); }
+
+  /* Section header */
+  .section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .section-header h2 { font-size: 1rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .add-btn { background: var(--accent); color: #fff; border: none; padding: 9px 18px; border-radius: 8px; cursor: pointer; font-size: 0.875rem; font-weight: 600; transition: opacity 0.2s; }
+  .add-btn:hover { opacity: 0.85; }
+
+  /* Holdings table */
+  .holdings-table { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  thead th { padding: 12px 16px; text-align: left; font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; border-bottom: 1px solid var(--border); background: var(--card); }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background 0.15s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: var(--card); }
+  tbody td { padding: 14px 16px; font-size: 0.9rem; }
+  .symbol-cell { font-weight: 700; color: var(--accent2); }
+  .name-cell { color: var(--muted); font-size: 0.8rem; }
+  .actions { display: flex; gap: 8px; }
+  .btn-analyze { background: linear-gradient(135deg, var(--accent), #7c3aed); color: #fff; border: none; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 0.78rem; font-weight: 600; transition: opacity 0.2s; white-space: nowrap; }
+  .btn-analyze:hover { opacity: 0.85; }
+  .btn-analyze:disabled { opacity: 0.5; cursor: not-allowed; }
+  .btn-edit { background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 0.78rem; }
+  .btn-edit:hover { border-color: var(--accent); color: var(--accent2); }
+  .btn-delete { background: transparent; color: var(--muted); border: 1px solid var(--border); padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 0.78rem; }
+  .btn-delete:hover { border-color: var(--red); color: var(--red); }
+
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 20px; font-size: 0.75rem; font-weight: 600; }
+  .badge-up { background: rgba(34,197,94,0.15); color: var(--green); }
+  .badge-down { background: rgba(239,68,68,0.15); color: var(--red); }
+
+  /* Empty state */
+  .empty { text-align: center; padding: 60px 24px; color: var(--muted); }
+  .empty p { margin-bottom: 16px; font-size: 1rem; }
+
+  /* Modal */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 100; padding: 16px; }
+  .modal-overlay.hidden { display: none; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); width: 100%; max-width: 460px; padding: 28px; }
+  .modal h2 { font-size: 1.1rem; font-weight: 700; margin-bottom: 20px; }
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 0.8rem; color: var(--muted); margin-bottom: 6px; }
+  .form-group input { width: 100%; background: var(--card); border: 1px solid var(--border); color: var(--text); padding: 10px 12px; border-radius: 8px; font-size: 0.9rem; outline: none; }
+  .form-group input:focus { border-color: var(--accent); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+  .btn-cancel { background: transparent; border: 1px solid var(--border); color: var(--muted); padding: 9px 18px; border-radius: 8px; cursor: pointer; font-size: 0.875rem; }
+  .btn-submit { background: var(--accent); color: #fff; border: none; padding: 9px 18px; border-radius: 8px; cursor: pointer; font-size: 0.875rem; font-weight: 600; }
+  .error-msg { background: rgba(239,68,68,0.1); border: 1px solid rgba(239,68,68,0.3); color: var(--red); padding: 10px 14px; border-radius: 8px; font-size: 0.85rem; margin-bottom: 16px; display: none; }
+  .error-msg.show { display: block; }
+
+  /* Analysis panel */
+  .analysis-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: flex-start; justify-content: flex-end; z-index: 200; }
+  .analysis-overlay.hidden { display: none; }
+  .analysis-panel { background: var(--surface); border-left: 1px solid var(--border); width: 100%; max-width: 640px; height: 100vh; display: flex; flex-direction: column; }
+  .analysis-header { padding: 20px 24px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; background: var(--card); }
+  .analysis-header h3 { font-size: 1rem; font-weight: 700; }
+  .analysis-header .close-btn { background: transparent; border: none; color: var(--muted); cursor: pointer; font-size: 1.2rem; padding: 4px 8px; }
+  .analysis-body { flex: 1; overflow-y: auto; padding: 20px 24px; }
+
+  /* Thinking section */
+  .thinking-block { background: var(--card); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 20px; overflow: hidden; }
+  .thinking-header { padding: 10px 14px; display: flex; align-items: center; gap: 8px; cursor: pointer; user-select: none; }
+  .thinking-header .icon { font-size: 1rem; }
+  .thinking-header .title { font-size: 0.8rem; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+  .thinking-header .toggle { margin-left: auto; color: var(--muted); font-size: 0.75rem; }
+  .thinking-content { padding: 0 14px 14px; font-size: 0.82rem; color: var(--muted); line-height: 1.7; white-space: pre-wrap; max-height: 300px; overflow-y: auto; display: none; }
+  .thinking-content.expanded { display: block; }
+
+  /* AI response text */
+  .analysis-text { font-size: 0.9rem; line-height: 1.8; }
+  .analysis-text h2, .analysis-text h3 { color: var(--accent2); margin: 20px 0 8px; font-size: 0.95rem; }
+  .analysis-text strong { color: var(--text); font-weight: 600; }
+  .analysis-text ul, .analysis-text ol { padding-left: 20px; margin: 8px 0; }
+  .analysis-text li { margin: 4px 0; }
+  .analysis-text p { margin: 8px 0; }
+  .analysis-text hr { border: none; border-top: 1px solid var(--border); margin: 16px 0; }
+
+  /* Verdict badge */
+  .verdict-buy { background: rgba(34,197,94,0.2); color: var(--green); padding: 4px 14px; border-radius: 20px; font-weight: 700; font-size: 1rem; }
+  .verdict-sell { background: rgba(239,68,68,0.2); color: var(--red); padding: 4px 14px; border-radius: 20px; font-weight: 700; font-size: 1rem; }
+  .verdict-hold { background: rgba(245,158,11,0.2); color: var(--yellow); padding: 4px 14px; border-radius: 20px; font-weight: 700; font-size: 1rem; }
+
+  /* Spinner */
+  .spinner { display: inline-block; width: 18px; height: 18px; border: 2px solid rgba(255,255,255,0.3); border-top-color: #fff; border-radius: 50%; animation: spin 0.7s linear infinite; vertical-align: middle; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-text { display: flex; align-items: center; gap: 10px; color: var(--muted); padding: 24px 0; font-size: 0.9rem; }
+
+  /* Pulse dot */
+  .pulse { display: inline-block; width: 8px; height: 8px; background: var(--accent); border-radius: 50%; animation: pulse 1.2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.4;transform:scale(0.7)} }
+
+  @media (max-width: 768px) {
+    .summary { grid-template-columns: 1fr 1fr; }
+    .analysis-panel { max-width: 100%; }
+    thead th:nth-child(3), thead th:nth-child(4), tbody td:nth-child(3), tbody td:nth-child(4) { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>&#x1f4c8; <span>Portfolio</span> Tracker</h1>
+  <button class="refresh-btn" onclick="loadPortfolio()">&#x21bb; Refresh Prices</button>
+</header>
+
+<main>
+  <!-- Summary -->
+  <div class="summary" id="summary">
+    <div class="summary-card">
+      <div class="label">Total Invested</div>
+      <div class="value neutral" id="total-invested">--</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">Current Value</div>
+      <div class="value neutral" id="total-value">--</div>
+    </div>
+    <div class="summary-card">
+      <div class="label">Total Gain / Loss</div>
+      <div class="value" id="total-gain">--</div>
+      <div class="sub" id="total-gain-pct"></div>
+    </div>
+    <div class="summary-card">
+      <div class="label">Holdings</div>
+      <div class="value neutral" id="holdings-count">--</div>
+      <div class="sub">stocks tracked</div>
+    </div>
+  </div>
+
+  <!-- Holdings -->
+  <div class="section-header">
+    <h2>Holdings</h2>
+    <button class="add-btn" onclick="openAddModal()">+ Add Stock</button>
+  </div>
+
+  <div class="holdings-table">
+    <table>
+      <thead>
+        <tr>
+          <th>Symbol</th>
+          <th>Shares</th>
+          <th>Buy Price</th>
+          <th>Current</th>
+          <th>Invested</th>
+          <th>Value</th>
+          <th>Gain/Loss</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody id="holdings-body">
+        <tr><td colspan="8"><div class="loading-text" style="justify-content:center"><div class="spinner"></div> Loading portfolio...</div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</main>
+
+<!-- Add/Edit Modal -->
+<div class="modal-overlay hidden" id="modal">
+  <div class="modal">
+    <h2 id="modal-title">Add Stock</h2>
+    <div class="error-msg" id="modal-error"></div>
+    <div class="form-group" id="symbol-group">
+      <label>Ticker Symbol (e.g. AAPL, TSLA, RELIANCE.NS)</label>
+      <input type="text" id="input-symbol" placeholder="AAPL" style="text-transform:uppercase" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Shares / Quantity</label>
+        <input type="number" id="input-qty" placeholder="10" min="0.001" step="any" />
+      </div>
+      <div class="form-group">
+        <label>Buy Price (per share)</label>
+        <input type="number" id="input-price" placeholder="150.00" min="0.01" step="any" />
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Buy Date (optional)</label>
+      <input type="date" id="input-date" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn-cancel" onclick="closeModal()">Cancel</button>
+      <button class="btn-submit" id="modal-submit" onclick="submitHolding()">Add Stock</button>
+    </div>
+  </div>
+</div>
+
+<!-- Analysis Panel -->
+<div class="analysis-overlay hidden" id="analysis-overlay">
+  <div class="analysis-panel">
+    <div class="analysis-header">
+      <div>
+        <div style="font-size:0.75rem;color:var(--muted);margin-bottom:2px">AI ANALYSIS</div>
+        <h3 id="analysis-title">AAPL — Apple Inc.</h3>
+      </div>
+      <button class="close-btn" onclick="closeAnalysis()">&#x2715;</button>
+    </div>
+    <div class="analysis-body" id="analysis-body">
+      <div class="loading-text"><div class="spinner"></div> Claude is thinking deeply...</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const API = 'http://localhost:8000';
+let editingSymbol = null;
+
+async function loadPortfolio() {
+  const tbody = document.getElementById('holdings-body');
+  try {
+    const res = await fetch(`${API}/api/portfolio`);
+    const data = await res.json();
+    renderSummary(data.summary);
+    renderHoldings(data.holdings);
+  } catch(e) {
+    tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;color:var(--red);padding:24px">Failed to load portfolio: ${e.message}</td></tr>`;
+  }
+}
+
+function fmt(n) {
+  return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }).format(n);
+}
+
+function renderSummary(s) {
+  document.getElementById('total-invested').textContent = fmt(s.total_invested);
+  document.getElementById('total-value').textContent = fmt(s.total_value);
+  const gainEl = document.getElementById('total-gain');
+  const pctEl = document.getElementById('total-gain-pct');
+  gainEl.textContent = (s.total_gain >= 0 ? '+' : '') + fmt(s.total_gain);
+  gainEl.className = 'value ' + (s.total_gain >= 0 ? 'positive' : 'negative');
+  pctEl.textContent = (s.total_gain_pct >= 0 ? '+' : '') + s.total_gain_pct.toFixed(2) + '%';
+  pctEl.className = 'sub ' + (s.total_gain_pct >= 0 ? 'positive' : 'negative');
+  document.getElementById('holdings-count').textContent = document.querySelectorAll('#holdings-body tr[data-symbol]').length || '--';
+}
+
+function renderHoldings(holdings) {
+  const tbody = document.getElementById('holdings-body');
+  if (!holdings.length) {
+    tbody.innerHTML = `<tr><td colspan="8"><div class="empty"><p>No holdings yet. Add your first stock!</p><button class="add-btn" onclick="openAddModal()">+ Add Stock</button></div></td></tr>`;
+    document.getElementById('holdings-count').textContent = '0';
+    return;
+  }
+  document.getElementById('holdings-count').textContent = holdings.length;
+  tbody.innerHTML = holdings.map(h => {
+    const pos = h.gain_loss >= 0;
+    const pct = (pos ? '+' : '') + h.gain_loss_pct.toFixed(2) + '%';
+    const gl = (pos ? '+' : '') + fmt(h.gain_loss);
+    return `
+    <tr data-symbol="${h.symbol}">
+      <td><div class="symbol-cell">${h.symbol}</div><div class="name-cell">${h.name}</div></td>
+      <td>${h.quantity}</td>
+      <td>${fmt(h.buy_price)}</td>
+      <td><strong>${fmt(h.current_price)}</strong></td>
+      <td>${fmt(h.invested)}</td>
+      <td>${fmt(h.current_value)}</td>
+      <td>
+        <span class="badge ${pos ? 'badge-up' : 'badge-down'}">${pct}</span>
+        <div style="font-size:0.78rem;color:${pos ? 'var(--green)' : 'var(--red)'};margin-top:2px">${gl}</div>
+      </td>
+      <td>
+        <div class="actions">
+          <button class="btn-analyze" id="analyze-btn-${h.symbol}" onclick="analyzeStock('${h.symbol}', '${h.name}')">
+            &#x2728; Analyze
+          </button>
+          <button class="btn-edit" onclick="openEditModal('${h.symbol}', ${h.quantity}, ${h.buy_price}, '${h.buy_date||''}')">Edit</button>
+          <button class="btn-delete" onclick="deleteHolding('${h.symbol}')">&#x2715;</button>
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// Modal
+function openAddModal() {
+  editingSymbol = null;
+  document.getElementById('modal-title').textContent = 'Add Stock';
+  document.getElementById('modal-submit').textContent = 'Add Stock';
+  document.getElementById('symbol-group').style.display = '';
+  document.getElementById('input-symbol').value = '';
+  document.getElementById('input-qty').value = '';
+  document.getElementById('input-price').value = '';
+  document.getElementById('input-date').value = '';
+  document.getElementById('modal-error').classList.remove('show');
+  document.getElementById('modal').classList.remove('hidden');
+}
+
+function openEditModal(symbol, qty, price, date) {
+  editingSymbol = symbol;
+  document.getElementById('modal-title').textContent = `Edit ${symbol}`;
+  document.getElementById('modal-submit').textContent = 'Save Changes';
+  document.getElementById('symbol-group').style.display = 'none';
+  document.getElementById('input-qty').value = qty;
+  document.getElementById('input-price').value = price;
+  document.getElementById('input-date').value = date;
+  document.getElementById('modal-error').classList.remove('show');
+  document.getElementById('modal').classList.remove('hidden');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.add('hidden');
+}
+
+async function submitHolding() {
+  const qty = parseFloat(document.getElementById('input-qty').value);
+  const price = parseFloat(document.getElementById('input-price').value);
+  const date = document.getElementById('input-date').value;
+  const errEl = document.getElementById('modal-error');
+  errEl.classList.remove('show');
+
+  if (!qty || qty <= 0 || !price || price <= 0) {
+    errEl.textContent = 'Please enter valid quantity and price.';
+    errEl.classList.add('show');
+    return;
+  }
+
+  const btn = document.getElementById('modal-submit');
+  btn.disabled = true;
+  btn.textContent = 'Saving...';
+
+  try {
+    if (editingSymbol) {
+      const res = await fetch(`${API}/api/portfolio/holding/${editingSymbol}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ quantity: qty, buy_price: price, buy_date: date })
+      });
+      if (!res.ok) throw new Error((await res.json()).detail);
+    } else {
+      const symbol = document.getElementById('input-symbol').value.trim().toUpperCase();
+      if (!symbol) { throw new Error('Ticker symbol is required.'); }
+      const res = await fetch(`${API}/api/portfolio/holding`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ symbol, quantity: qty, buy_price: price, buy_date: date })
+      });
+      if (!res.ok) throw new Error((await res.json()).detail);
+    }
+    closeModal();
+    loadPortfolio();
+  } catch(e) {
+    errEl.textContent = e.message;
+    errEl.classList.add('show');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = editingSymbol ? 'Save Changes' : 'Add Stock';
+  }
+}
+
+async function deleteHolding(symbol) {
+  if (!confirm(`Remove ${symbol} from your portfolio?`)) return;
+  await fetch(`${API}/api/portfolio/holding/${symbol}`, { method: 'DELETE' });
+  loadPortfolio();
+}
+
+// Analysis
+async function analyzeStock(symbol, name) {
+  const btn = document.getElementById(`analyze-btn-${symbol}`);
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> Analyzing...';
+
+  const overlay = document.getElementById('analysis-overlay');
+  const body = document.getElementById('analysis-body');
+  const title = document.getElementById('analysis-title');
+
+  title.textContent = `${symbol} — ${name}`;
+  body.innerHTML = `<div class="loading-text"><div class="spinner"></div> Claude is thinking deeply about <strong>${symbol}</strong>...</div>`;
+  overlay.classList.remove('hidden');
+
+  let thinkingText = '';
+  let analysisText = '';
+  let isThinking = false;
+  let isText = false;
+  let thinkingDone = false;
+
+  function renderPanel() {
+    let html = '';
+
+    if (thinkingText) {
+      html += `
+        <div class="thinking-block">
+          <div class="thinking-header" onclick="toggleThinking(this)">
+            <span class="icon">&#x1f9e0;</span>
+            <span class="title">Extended Thinking</span>
+            <span class="toggle">&#x25BC; show</span>
+          </div>
+          <div class="thinking-content">${escapeHtml(thinkingText)}</div>
+        </div>`;
+    }
+
+    if (analysisText) {
+      html += `<div class="analysis-text">${renderMarkdown(analysisText)}</div>`;
+    }
+
+    if (!thinkingDone && isThinking) {
+      html += `<div class="loading-text"><span class="pulse"></span> Thinking...</div>`;
+    } else if (isText && !thinkingDone) {
+      // still streaming
+    }
+
+    body.innerHTML = html || `<div class="loading-text"><div class="spinner"></div> Connecting...</div>`;
+  }
+
+  try {
+    const res = await fetch(`${API}/api/analyze/${symbol}`);
+    if (!res.ok) {
+      const err = await res.json();
+      body.innerHTML = `<div style="color:var(--red);padding:16px">${err.detail}</div>`;
+      return;
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split('\n\n');
+      buffer = lines.pop();
+
+      for (const line of lines) {
+        if (!line.startsWith('data: ')) continue;
+        const payload = JSON.parse(line.slice(6));
+
+        if (payload.type === 'thinking_start') { isThinking = true; isText = false; }
+        else if (payload.type === 'text_start') { isThinking = false; isText = true; thinkingDone = true; }
+        else if (payload.type === 'thinking') { thinkingText += payload.text; renderPanel(); }
+        else if (payload.type === 'text') { analysisText += payload.text; renderPanel(); }
+        else if (payload.type === 'block_stop') { isThinking = false; isText = false; }
+        else if (payload.type === 'done') { thinkingDone = true; renderPanel(); }
+      }
+    }
+  } catch(e) {
+    body.innerHTML = `<div style="color:var(--red);padding:16px">Analysis failed: ${e.message}</div>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = '&#x2728; Analyze';
+  }
+}
+
+function closeAnalysis() {
+  document.getElementById('analysis-overlay').classList.add('hidden');
+}
+
+function toggleThinking(header) {
+  const content = header.nextElementSibling;
+  const toggle = header.querySelector('.toggle');
+  const expanded = content.classList.toggle('expanded');
+  toggle.textContent = expanded ? '▲ hide' : '▼ show';
+}
+
+function escapeHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderMarkdown(text) {
+  // Simple markdown -> HTML
+  return text
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/\*\*\*(.+?)\*\*\*/g, '<strong><em>$1</em></strong>')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\*(.+?)\*/g, '<em>$1</em>')
+    .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+    .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^# (.+)$/gm, '<h2>$1</h2>')
+    .replace(/^---$/gm, '<hr/>')
+    .replace(/^- (.+)$/gm, '<li>$1</li>')
+    .replace(/(<li>.*<\/li>\n?)+/g, '<ul>$&</ul>')
+    .replace(/\n\n+/g, '</p><p>')
+    .replace(/^(?!<[h|u|l|h|p])/gm, '')
+    .replace(/\bBUY\b/g, '<span class="verdict-buy">BUY</span>')
+    .replace(/\bSELL\b/g, '<span class="verdict-sell">SELL</span>')
+    .replace(/\bHOLD\b/g, '<span class="verdict-hold">HOLD</span>')
+    .replace(/^(.+)$/gm, (line) => {
+      if (/^<[h2|h3|ul|li|hr]/.test(line)) return line;
+      return `<p>${line}</p>`;
+    });
+}
+
+// Close modal on backdrop click
+document.getElementById('modal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal();
+});
+document.getElementById('analysis-overlay').addEventListener('click', function(e) {
+  if (e.target === this) closeAnalysis();
+});
+
+// Enter key in modal
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') { closeModal(); closeAnalysis(); }
+});
+
+loadPortfolio();
+</script>
+</body>
+</html>
